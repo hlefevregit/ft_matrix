@@ -19,9 +19,6 @@ impl<K: std::fmt::Display> std::fmt::Display for Vector<K> {
 	}
 }
 
-
-
-
 impl Vector<f32> {
 	fn norm_1(&self) -> f32 {
 		let mut res = 0.;
@@ -50,7 +47,6 @@ impl Vector<f32> {
 	}
 
 }
-
 
 fn main() {
     let u = Vector::from([1., 2., 3.]);

@@ -1,27 +1,72 @@
-# Exercice 15 — Nombres complexes et norme
+# Exercice 15 (bonus) — Espaces vectoriels complexes
 
-Les nombres complexes sont de la forme :
+## Les nombres complexes en 30 secondes
 
-z = a + bi
+Un complexe s'écrit `z = a + bi`, avec `i² = -1`. On peut le voir comme un **point du plan** (a, b).
 
-avec a partie réelle, b partie imaginaire.
+| Opération | Formule |
+|-----------|---------|
+| addition       | `(a+bi) + (c+di) = (a+c) + (b+d)i` |
+| multiplication | `(a+bi)(c+di) = (ac − bd) + (ad + bc)i` |
+| conjugué       | `conj(a+bi) = a − bi` |
+| module         | `|a+bi| = √(a² + b²)`, la distance à l'origine |
+| division       | `z / w = z × conj(w) / |w|²` |
 
-## Principe mathématique
+Multiplier par `i` fait **tourner de 90°**. C'est pour cela que les complexes servent aux rotations, aux signaux et à la physique quantique.
 
-La multiplication complexe suit :
+## L'idée de l'exercice
 
-(a + bi)(c + di) = (ac - bd) + (ad + bc)i
+Les algorithmes de ex00 à ex13 n'utilisent que `+ − × ÷` et le test « est-ce zéro ? ». Les complexes savent faire tout cela. On écrit donc **une seule version générique** de chaque fonction, et elle marche pour `f32` **et** pour `Complex`.
 
-## Norme d’un complexe
+## Le code ([main.rs](main.rs))
 
-La norme d’un nombre complexe est :
+### 1. Le type `Complex`
 
-|z| = sqrt(a² + b²)
+C'est une `struct { re, im }` qui implémente les traits `Add`, `Sub`, `Mul`, `Div` et `Neg` de `std::ops`. Grâce à eux, on peut écrire `a * b + c` directement avec des complexes. `Display` affiche par exemple `3-1i`.
 
-C’est sa “taille” dans le plan complexe.
+### 2. Le trait `Scalar`
 
-## Pourquoi c’est lié aux matrices ?
+Il décrit ce qu'un type doit savoir faire pour servir de coefficient K :
 
-Dans de nombreuses applications, les nombres complexes servent à représenter des rotations, des signaux, des fréquences, et certains calculs matriciels.
+```rust
+trait Scalar: Copy + Default + Display + Add + Sub + Mul + Div + Neg {
+    fn zero() -> Self;
+    fn one() -> Self;
+    fn from_f32(x: f32) -> Self;
+    fn modulus(self) -> f32;  // |x| ou |z|
+    fn conj(self) -> Self;    // x pour un réel
+    fn real(self) -> f32;
+    fn mul_add(self, a: Self, b: Self) -> Self;
+    fn is_zero(self) -> bool { self.modulus() < 1e-6 }  // implémentation par défaut
+}
+```
 
-Le vecteur normé reste la même idée que dans l’exercice 04 : mesurer la longueur d’un objet mathématique.
+Il est implémenté pour `f32` et pour `Complex`. Ensuite, `impl<K: Scalar> Matrix<K> { ... }` contient **toutes** les opérations des exercices précédents.
+
+### 3. Ce qui change vraiment avec les complexes
+
+- **Produit scalaire hermitien :** `u·v = Σ uᵢ × conj(vᵢ)`. Sans le conjugué, `(i)·(i) = i² = −1` donnerait une « longueur au carré » négative ! Avec lui, `u·u = Σ |uᵢ|²` est toujours un réel ≥ 0.
+- **Normes :** on utilise le module `|z|` à la place de la valeur absolue. Elles renvoient un **`f32`**, car une longueur est toujours réelle.
+- **`angle_cos` :** `Re(u·v) / (‖u‖ ‖v‖)`, en gardant la partie réelle.
+- **Pivot / test de nullité :** on compare `|z|` à un epsilon, puisqu'il n'existe pas d'ordre `<` sur les complexes.
+
+### 4. Factorisation
+
+`reduce()` fait l'échelonnement réduit **et** compte les pivots. On en déduit :
+
+- `row_echelon()` = la matrice
+- `rank()` = le nombre de pivots
+- `inverse()` = `reduce()` appliqué à `[A | I]` : si `reduced[n-1][n-1] ≈ 0`, A a moins de n pivots, donc elle est singulière
+
+## Exemples de sortie
+
+```
+a * b = 5+5i                    (1+2i)(3−i)
+u·u   = 25+0i                   u = (3+4i, 0) → toujours réel
+[[i,0],[0,i]]²  = -I            car i² = −1
+det [[i,1],[1,i]] = -2+0i       i·i − 1·1
+inverse         = [[-0.5i, 0.5], [0.5, -0.5i]]
+A × A⁻¹         = I             ✔
+```
+
+La fin du programme montre que **le même code générique** donne toujours `det = -174` et `rank = 3` sur la matrice réelle de ex11.
